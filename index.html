@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VIP Ticket Reservation — Concurrency Control</title>
+  <style>
+    :root {
+      --bg: #07080a;
+      --surface: rgba(18, 20, 26, 0.78);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-gold: rgba(212, 175, 55, 0.35);
+      --gold: #d4af37;
+      --gold-light: #f3e5ab;
+      --text: #f5f6f8;
+      --muted: #8a8f98;
+      --danger: #e5534b;
+      --success: #3fb950;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Apple SD Gothic Neo", sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(212, 175, 55, 0.09), transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(120, 140, 180, 0.07), transparent 40%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 36px 32px 28px;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-light);
+      border: 1px solid var(--border-gold);
+      background: rgba(212, 175, 55, 0.08);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .metric-card {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 16px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .metric-value {
+      font-size: 38px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .metric-value.gold { color: var(--gold-light); }
+
+    .gauge-wrap {
+      margin-bottom: 28px;
+    }
+
+    .gauge-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .gauge-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--gold), var(--gold-light));
+      border-radius: 999px;
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:active { transform: scale(0.985); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #e5c76b, #c59b27);
+      color: #0b0c0e;
+      border: none;
+      box-shadow: 0 8px 20px rgba(212, 175, 55, 0.2);
+    }
+
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-attack {
+      background: rgba(229, 83, 75, 0.1);
+      color: #ff9a94;
+      border: 1px solid rgba(229, 83, 75, 0.3);
+    }
+
+    .btn-attack:hover { background: rgba(229, 83, 75, 0.18); }
+
+    .btn-reset {
+      background: rgba(255, 255, 255, 0.04);
+      color: #d0d4dc;
+      border: 1px solid var(--border);
+    }
+
+    .btn-reset:hover { background: rgba(255, 255, 255, 0.08); }
+
+    .log-box {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      height: 110px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-line {
+      flex-shrink: 0;
+      line-height: 1.4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .log-line.ok { color: var(--gold-light); }
+    .log-line.warn { color: #ff9a94; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div class="header">
+      <span class="badge">Limited Edition · 10 Seats</span>
+      <span class="status"><span class="dot"></span>SQLite Atomic</span>
+    </div>
+
+    <h1>선착순 티켓 예매 콘솔</h1>
+    <p class="subtitle">동시성 제어 및 트랜잭션 검증 대시보드</p>
+
+    <section class="metrics">
+      <div class="metric-card">
+        <div class="metric-label">Remaining</div>
+        <div id="remaining" class="metric-value gold">-</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Sold</div>
+        <div id="sold" class="metric-value">-</div>
+      </div>
+    </section>
+
+    <section class="gauge-wrap">
+      <div class="gauge-meta">
+        <span>잔여 수량</span>
+        <span id="percent">100%</span>
+      </div>
+      <div class="gauge-track">
+        <div id="gaugeFill" class="gauge-fill"></div>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button class="btn-primary" onclick="buyOne()">티켓 1장 예매하기</button>
+      <div class="btn-row">
+        <button class="btn-attack" onclick="attack50()">50명 동시 요청</button>
+        <button class="btn-reset" onclick="resetTickets()">10장 초기화</button>
+      </div>
+    </section>
+
+    <div id="logBox" class="log-box">
+      <div class="log-line">시스템 준비 완료. 서버 상태를 확인하는 중...</div>
+    </div>
+  </main>
+
+  <script>
+    const TOTAL = 10;
+
+    function addLog(message, type = '') {
+      const box = document.getElementById('logBox');
+      const time = new Date().toTimeString().slice(0, 8);
+      const line = document.createElement('div');
+      line.className = `log-line ${type}`;
+      line.textContent = `[${time}] ${message}`;
+      box.prepend(line);
+      while (box.children.length > 15) box.removeChild(box.lastChild);
+    }
+
+    async function refresh() {
+      const res = await fetch('/tickets');
+      const data = await res.json();
+      const remaining = data['남은_티켓'];
+      const sold = data['팔린_티켓'];
+
+      document.getElementById('remaining').textContent = remaining;
+      document.getElementById('sold').textContent = sold;
+
+      const pct = Math.max(0, Math.min(100, Math.round((remaining / TOTAL) * 100)));
+      document.getElementById('percent').textContent = `${pct}%`;
+      document.getElementById('gaugeFill').style.width = `${pct}%`;
+    }
+
+    async function buyOne() {
+      const res = await fetch('/buy', { method: 'POST' });
+      const data = await res.json();
+      const ok = data['결과'].includes('성공');
+      addLog(data['결과'], ok ? 'ok' : 'warn');
+      refresh();
+    }
+
+    async function attack50() {
+      addLog('50개 동시 요청 발사 중...', '');
+      const reqs = Array.from({ length: 50 }, () =>
+        fetch('/buy', { method: 'POST' }).then(r => r.json())
+      );
+      const results = await Promise.all(reqs);
+      const ok = results.filter(r => r['결과'].includes('성공')).length;
+      addLog(`결과: ${ok}명 성공 / ${50 - ok}명 매진`, ok > 0 ? 'ok' : 'warn');
+      refresh();
+    }
+
+    async function resetTickets() {
+      const res = await fetch('/reset', { method: 'POST' });
+      const data = await res.json();
+      addLog(data['결과'], 'ok');
+      refresh();
+    }
+
+    refresh().then(() => addLog('DB 연결 완료 (현재 재고 동기화됨)'));
+  </script>
+</body>
+</html>
