@@ -3,184 +3,194 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VIP Ticket Reservation — Concurrency Control</title>
+  <title>Ticket Reservation — Concurrency Control</title>
   <style>
     :root {
-      --bg: #07080a;
-      --surface: rgba(18, 20, 26, 0.78);
-      --border: rgba(255, 255, 255, 0.08);
-      --border-gold: rgba(212, 175, 55, 0.35);
-      --gold: #d4af37;
-      --gold-light: #f3e5ab;
-      --text: #f5f6f8;
-      --muted: #8a8f98;
-      --danger: #e5534b;
-      --success: #3fb950;
+      --bg: #f5f5f7;
+      --card: rgba(255, 255, 255, 0.85);
+      --text: #1d1d1f;
+      --text-secondary: #86868b;
+      --border: rgba(0, 0, 0, 0.08);
+      --blue: #0071e3;
+      --blue-hover: #0077ed;
+      --red: #ff3b30;
+      --green: #34c759;
+      --surface: #f5f5f7;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Apple SD Gothic Neo", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Apple SD Gothic Neo", sans-serif;
       background-color: var(--bg);
-      background-image:
-        radial-gradient(circle at 20% 20%, rgba(212, 175, 55, 0.09), transparent 40%),
-        radial-gradient(circle at 80% 80%, rgba(120, 140, 180, 0.07), transparent 40%);
       color: var(--text);
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
       padding: 24px;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .panel {
+    .container {
       width: 100%;
       max-width: 440px;
-      background: var(--surface);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 36px 32px 28px;
-      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      background: var(--card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      border-radius: 28px;
+      padding: 40px 32px 32px;
+      box-shadow:
+        0 4px 24px rgba(0, 0, 0, 0.04),
+        0 1px 2px rgba(0, 0, 0, 0.04);
     }
 
-    .header {
+    .top-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
 
-    .badge {
-      font-size: 11px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--gold-light);
-      border: 1px solid var(--border-gold);
-      background: rgba(212, 175, 55, 0.08);
-      padding: 5px 10px;
-      border-radius: 999px;
+    .eyebrow {
+      font-size: 12px;
       font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
     }
 
-    .status {
-      display: flex;
+    .status-pill {
+      display: inline-flex;
       align-items: center;
       gap: 6px;
       font-size: 12px;
-      color: var(--muted);
+      font-weight: 500;
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.04);
+      padding: 4px 10px;
+      border-radius: 999px;
     }
 
     .dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: var(--success);
-      box-shadow: 0 0 8px var(--success);
+      background: var(--green);
     }
 
     h1 {
-      font-size: 22px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
       margin-bottom: 6px;
     }
 
     .subtitle {
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 28px;
+      font-size: 15px;
+      color: var(--text-secondary);
+      letter-spacing: -0.01em;
+      margin-bottom: 32px;
     }
 
     .metrics {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 24px;
     }
 
-    .metric-card {
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 18px 16px;
+    .metric-box {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 20px 18px;
     }
 
     .metric-label {
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
     }
 
     .metric-value {
-      font-size: 38px;
-      font-weight: 600;
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.03em;
       line-height: 1;
+      color: var(--text);
     }
 
-    .metric-value.gold { color: var(--gold-light); }
+    .metric-value.accent {
+      color: var(--blue);
+    }
 
-    .gauge-wrap {
+    .progress-section {
       margin-bottom: 28px;
     }
 
-    .gauge-meta {
+    .progress-header {
       display: flex;
       justify-content: space-between;
-      font-size: 12px;
-      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
       margin-bottom: 8px;
     }
 
-    .gauge-track {
+    .progress-track {
       height: 6px;
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(0, 0, 0, 0.06);
       border-radius: 999px;
       overflow: hidden;
     }
 
-    .gauge-fill {
+    .progress-fill {
       height: 100%;
       width: 100%;
-      background: linear-gradient(90deg, var(--gold), var(--gold-light));
+      background: var(--blue);
       border-radius: 999px;
-      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: width 0.45s cubic-bezier(0.28, 0.11, 0.32, 1);
     }
 
     .actions {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      margin-bottom: 22px;
+      margin-bottom: 24px;
     }
 
     button {
       width: 100%;
-      padding: 14px 16px;
-      border-radius: 12px;
-      font-size: 14px;
+      padding: 15px 18px;
+      border-radius: 14px;
+      font-size: 15px;
       font-weight: 600;
       letter-spacing: -0.01em;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    button:active { transform: scale(0.985); }
-
-    .btn-primary {
-      background: linear-gradient(135deg, #e5c76b, #c59b27);
-      color: #0b0c0e;
       border: none;
-      box-shadow: 0 8px 20px rgba(212, 175, 55, 0.2);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.2s ease, opacity 0.2s ease;
     }
 
-    .btn-primary:hover { filter: brightness(1.06); }
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-buy {
+      background: var(--blue);
+      color: #ffffff;
+    }
+
+    .btn-buy:hover {
+      background: var(--blue-hover);
+    }
 
     .btn-row {
       display: grid;
@@ -189,30 +199,28 @@
     }
 
     .btn-attack {
-      background: rgba(229, 83, 75, 0.1);
-      color: #ff9a94;
-      border: 1px solid rgba(229, 83, 75, 0.3);
+      background: rgba(255, 59, 48, 0.1);
+      color: var(--red);
     }
 
-    .btn-attack:hover { background: rgba(229, 83, 75, 0.18); }
+    .btn-attack:hover {
+      background: rgba(255, 59, 48, 0.16);
+    }
 
     .btn-reset {
-      background: rgba(255, 255, 255, 0.04);
-      color: #d0d4dc;
-      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.05);
+      color: var(--text);
     }
 
-    .btn-reset:hover { background: rgba(255, 255, 255, 0.08); }
+    .btn-reset:hover {
+      background: rgba(0, 0, 0, 0.09);
+    }
 
-    .log-box {
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+    .log-container {
+      background: var(--surface);
+      border-radius: 14px;
       padding: 12px 14px;
-      font-family: "SF Mono", Menlo, monospace;
-      font-size: 12px;
-      color: var(--muted);
-      height: 110px;
+      height: 112px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -221,56 +229,65 @@
 
     .log-line {
       flex-shrink: 0;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 12px;
       line-height: 1.4;
+      color: var(--text-secondary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .log-line.ok { color: var(--gold-light); }
-    .log-line.warn { color: #ff9a94; }
+
+    .log-line.ok {
+      color: #0066cc;
+    }
+
+    .log-line.warn {
+      color: var(--red);
+    }
   </style>
 </head>
 <body>
-  <main class="panel">
-    <div class="header">
-      <span class="badge">Limited Edition · 10 Seats</span>
-      <span class="status"><span class="dot"></span>SQLite Atomic</span>
+  <main class="container">
+    <div class="top-bar">
+      <span class="eyebrow">Limited Drop · 10 Seats</span>
+      <span class="status-pill"><span class="dot"></span>Atomic DB</span>
     </div>
 
-    <h1>선착순 티켓 예매 콘솔</h1>
-    <p class="subtitle">동시성 제어 및 트랜잭션 검증 대시보드</p>
+    <h1>티켓 예매</h1>
+    <p class="subtitle">동시성 제어 및 트랜잭션 검증 콘솔</p>
 
     <section class="metrics">
-      <div class="metric-card">
-        <div class="metric-label">Remaining</div>
-        <div id="remaining" class="metric-value gold">-</div>
+      <div class="metric-box">
+        <div class="metric-label">남은 티켓</div>
+        <div id="remaining" class="metric-value accent">-</div>
       </div>
-      <div class="metric-card">
-        <div class="metric-label">Sold</div>
+      <div class="metric-box">
+        <div class="metric-label">판매 완료</div>
         <div id="sold" class="metric-value">-</div>
       </div>
     </section>
 
-    <section class="gauge-wrap">
-      <div class="gauge-meta">
+    <section class="progress-section">
+      <div class="progress-header">
         <span>잔여 수량</span>
         <span id="percent">100%</span>
       </div>
-      <div class="gauge-track">
-        <div id="gaugeFill" class="gauge-fill"></div>
+      <div class="progress-track">
+        <div id="gaugeFill" class="progress-fill"></div>
       </div>
     </section>
 
     <section class="actions">
-      <button class="btn-primary" onclick="buyOne()">티켓 1장 예매하기</button>
+      <button class="btn-buy" onclick="buyOne()">티켓 1장 예매</button>
       <div class="btn-row">
         <button class="btn-attack" onclick="attack50()">50명 동시 요청</button>
         <button class="btn-reset" onclick="resetTickets()">10장 초기화</button>
       </div>
     </section>
 
-    <div id="logBox" class="log-box">
-      <div class="log-line">시스템 준비 완료. 서버 상태를 확인하는 중...</div>
+    <div id="logBox" class="log-container">
+      <div class="log-line">서버와 동기화하는 중...</div>
     </div>
   </main>
 
@@ -327,7 +344,7 @@
       refresh();
     }
 
-    refresh().then(() => addLog('DB 연결 완료 (현재 재고 동기화됨)'));
+    refresh().then(() => addLog('연결 완료. 현재 재고 동기화됨'));
   </script>
 </body>
 </html>
